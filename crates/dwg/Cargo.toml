@@ -10,9 +10,11 @@ repository.workspace = true
 [lints]
 workspace = true
 
-# acadrust is used unmodified. It is left out on wasm32, and on aarch64 FreeBSD, where 0.6.6 did not
-# compile (hakanaktt/acadrust#224, fixed in 0.6.8); building it there again is a change of its own.
-[target.'cfg(not(any(target_arch = "wasm32", all(target_os = "freebsd", target_arch = "aarch64"))))'.dependencies]
+# acadrust is used unmodified. It is left out on aarch64 FreeBSD, where 0.6.6 did not
+# compile (hakanaktt/acadrust#224, fixed in 0.6.8). On wasm32 it runs in-process, with no
+# child worker to isolate it; acadrust's file-mapping loader is native-only and its
+# stream reader is the path used everywhere.
+[dependencies]
 acadrust = { workspace = true }
 craft-dxf = { workspace = true }
 log = { workspace = true }

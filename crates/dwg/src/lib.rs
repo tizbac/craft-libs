@@ -79,10 +79,47 @@ fn mb(n: u64) -> String {
     if m >= 100.0 { format!("{m:.0} MB") } else { format!("{m:.1} MB") }
 }
 
-#[cfg(not(no_dwg_bridge))]
+#[cfg(all(not(no_dwg_bridge), not(target_arch = "wasm32")))]
 pub mod worker;
-#[cfg(not(no_dwg_bridge))]
+#[cfg(all(not(no_dwg_bridge), not(target_arch = "wasm32")))]
 pub use worker::{
+    WORKER_ARG, allow_in_process, crash_worker_for_test, decode, encode_as, encode_kept_noted, encode_noted, serve_if_asked, use_own_worker,
+    use_worker,
+};
+
+/// Browser builds have no child processes: the pure-Rust converter runs in the page.
+#[cfg(all(not(no_dwg_bridge), target_arch = "wasm32"))]
+mod wasm_worker {
+    use super::{Limits, Unwritten};
+
+    pub const WORKER_ARG: &str = "--dwg-worker";
+    pub fn allow_in_process() {}
+    pub fn serve_if_asked() -> Option<i32> {
+        None
+    }
+    pub fn use_own_worker() {}
+    pub fn use_worker(_program: std::path::PathBuf, _args: Vec<std::ffi::OsString>) {}
+    pub fn crash_worker_for_test() -> Result<(), String> {
+        Err("no DWG worker process exists in the browser".to_string())
+    }
+    pub fn decode(bytes: &[u8], limits: Limits) -> Result<(Vec<u8>, Vec<String>), String> {
+        super::native::dwg_to_dxf_noted(bytes, limits)
+    }
+    pub fn encode_as(dxf: &[u8], version: &str) -> Result<Vec<u8>, String> {
+        encode_noted(dxf, version).map(|(dwg, _)| dwg)
+    }
+    pub fn encode_noted(dxf: &[u8], version: &str) -> Result<(Vec<u8>, Unwritten), String> {
+        super::native::dxf_to_dwg_noted(dxf, version)
+    }
+    pub fn encode_kept_noted(dxf: &[u8], version: &str, kept: Option<&str>) -> Result<(Vec<u8>, Unwritten), String> {
+        match kept {
+            Some(kept) => super::native::dxf_to_dwg_kept_noted(dxf, version, kept),
+            None => super::native::dxf_to_dwg_noted(dxf, version),
+        }
+    }
+}
+#[cfg(all(not(no_dwg_bridge), target_arch = "wasm32"))]
+pub use wasm_worker::{
     WORKER_ARG, allow_in_process, crash_worker_for_test, decode, encode_as, encode_kept_noted, encode_noted, serve_if_asked, use_own_worker,
     use_worker,
 };
